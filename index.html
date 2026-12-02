@@ -1,0 +1,68 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>英語の読書室</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="works.js" defer></script>
+  <script src="translations.js" defer></script>
+  <script src="sentenceTranslations.js" defer></script>
+  <script src="additionalWorks.js" defer></script>
+  <script src="everydayWorks.js" defer></script>
+  <script src="mysteryWorks.js" defer></script>
+  <script src="fantasyWorks.js" defer></script>
+  <script src="scienceFictionWorks.js" defer></script>
+  <script src="adventureWorks.js" defer></script>
+  <script src="suspenseWorks.js" defer></script>
+  <script src="keplerWork.js" defer></script>
+  <script src="catalog.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell"><a class="brand" href="#">英語の読書室</a></div>
+  </header>
+  <main class="shell">
+    <section id="library">
+      <h1 id="library-title" tabindex="-1">作品一覧</h1>
+      <p class="intro">気になる作品を選んで、英語の短編を読んでみましょう。</p>
+      <div class="catalog-filters">
+        <label>ジャンル <select id="genre-filter"><option value="">すべて</option></select></label>
+        <label>難易度 <select id="level-filter"><option value="">すべて</option></select></label>
+        <span id="result-count" role="status"></span>
+      </div>
+      <ul class="works" id="works"></ul>
+    </section>
+    <section id="reader" hidden>
+      <div class="reader-toolbar">
+        <a class="back" href="#">← 作品一覧に戻る</a>
+        <label class="mode-control" for="translation-mode">
+          翻訳表示
+          <select id="translation-mode">
+            <option value="popup" selected>ポップアップ</option>
+            <option value="below">単語の下に表示</option>
+            <option value="replace">日本語に置き換え</option>
+          </select>
+        </label>
+        <button id="full-translation-toggle" class="reading-action" type="button" aria-expanded="false" aria-controls="full-translation">全文翻訳</button>
+      </div>
+      <div class="reading-columns">
+        <article class="paper" lang="en">
+          <h1 id="work-title" tabindex="-1"></h1>
+          <div id="work-text" class="prose"></div>
+        </article>
+        <section id="full-translation" class="paper translated-paper" aria-labelledby="full-translation-title" hidden>
+          <h2 id="full-translation-title">日本語訳</h2>
+          <div id="full-translation-text"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <aside id="translation-popup" class="translation-popup" aria-label="日本語訳" hidden>
+    <div id="popup-english" class="popup-english" lang="en"></div>
+    <div id="popup-japanese" class="popup-japanese"></div>
+  </aside>
+  <div id="translation-announcement" class="translation-announcement" role="status"></div>
+</body>
+</html>
