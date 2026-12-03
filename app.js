@@ -124,6 +124,7 @@ const popupEnglish = document.querySelector("#popup-english");
 const popupJapanese = document.querySelector("#popup-japanese");
 const translationAnnouncement = document.querySelector("#translation-announcement");
 let activeTranslation = null;
+let preferPopupAbove = false;
 
 function closeTranslation() {
   if (!activeTranslation) return;
@@ -148,13 +149,16 @@ function positionTranslation() {
   }
 
   const margin = 8;
-  const gap = 6;
+  const gap = preferPopupAbove ? 10 : 6;
   translationPopup.style.setProperty("--popup-width", `${Math.max(1, right - left - margin * 2)}px`);
   translationPopup.style.maxHeight = `${Math.max(1, bottom - top - margin * 2)}px`;
 
   const below = Math.max(0, bottom - margin - anchor.bottom - gap);
   const above = Math.max(0, anchor.top - gap - top - margin);
-  const placeAbove = translationPopup.offsetHeight > below && above > below;
+  const popupHeight = translationPopup.offsetHeight;
+  const placeAbove = preferPopupAbove
+    ? above >= popupHeight || (below < popupHeight && above >= below)
+    : below < popupHeight && above > below;
   const availableHeight = placeAbove ? above : below;
   if (availableHeight > 0) {
     translationPopup.style.maxHeight = `${availableHeight}px`;
@@ -167,12 +171,18 @@ function positionTranslation() {
   translationPopup.style.top = `${Math.max(top + margin, Math.min(y, bottom - margin - height))}px`;
 }
 
-function toggleTranslation(button, entry) {
+function isTouchClick(event) {
+  return event.pointerType === "touch" ||
+    (!event.pointerType && event.sourceCapabilities?.firesTouchEvents === true);
+}
+
+function toggleTranslation(button, entry, event) {
   const wasOpen = activeTranslation === button;
   closeTranslation();
   if (wasOpen) return;
 
   activeTranslation = button;
+  preferPopupAbove = isTouchClick(event);
   button.setAttribute("aria-expanded", "true");
   const sentence = entry.english === undefined;
   translationPopup.classList.toggle("sentence-popup", sentence);
@@ -191,7 +201,7 @@ function nearbySentenceTrigger(event) {
     return null;
   }
 
-  const touch = event.pointerType === "touch";
+  const touch = isTouchClick(event);
   const em = parseFloat(getComputedStyle(workText).fontSize);
   const rightReach = em * (touch ? 2.5 : 2);
   const leftReach = em * (touch ? .9 : .65);
@@ -228,7 +238,9 @@ function nearbySentenceTrigger(event) {
 document.addEventListener("click", (event) => {
   const sentenceTrigger = nearbySentenceTrigger(event);
   if (sentenceTrigger) {
-    sentenceTrigger.click();
+    sentenceTrigger.dispatchEvent(new PointerEvent("click", {
+      pointerType: isTouchClick(event) ? "touch" : event.pointerType || ""
+    }));
     return;
   }
   if (activeTranslation && !activeTranslation.contains(event.target) &&
@@ -254,7 +266,7 @@ function configureTranslationButton(button, entry, mode) {
   if (mode === "popup") {
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-controls", "translation-popup");
-    button.addEventListener("click", () => toggleTranslation(button, entry));
+    button.addEventListener("click", (event) => toggleTranslation(button, entry, event));
   } else if (mode === "below") {
     const gloss = document.createElement("span");
     gloss.className = "translation-gloss";
@@ -306,7 +318,7 @@ function appendSentence(element, sentence, key, mode, japanese) {
   trigger.setAttribute("aria-label", `一文翻訳: ${text}`);
   trigger.setAttribute("aria-expanded", "false");
   trigger.setAttribute("aria-controls", "translation-popup");
-  trigger.addEventListener("click", () => toggleTranslation(trigger, { japanese }));
+  trigger.addEventListener("click", (event) => toggleTranslation(trigger, { japanese }, event));
   trigger.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
