@@ -171,9 +171,42 @@ function positionTranslation() {
   translationPopup.style.top = `${Math.max(top + margin, Math.min(y, bottom - margin - height))}px`;
 }
 
+let lastPointerType = "";
+let lastPointerTime = -Infinity;
+const pointerTimeout = 2000;
+const primaryTouchInput = matchMedia("(hover: none) and (pointer: coarse)");
+const noHoverInput = matchMedia("(hover: none)");
+
+function rememberPointer(type) {
+  if (!type) return;
+  lastPointerType = type;
+  lastPointerTime = performance.now();
+}
+
+if (window.PointerEvent) {
+  document.addEventListener("pointerdown", (event) => {
+    rememberPointer(event.pointerType);
+  }, { capture: true, passive: true });
+} else {
+  document.addEventListener("touchstart", () => rememberPointer("touch"),
+    { capture: true, passive: true });
+  document.addEventListener("mousedown", (event) => {
+    const fromTouch = event.sourceCapabilities?.firesTouchEvents;
+    const recentTouch = lastPointerType === "touch" &&
+      performance.now() - lastPointerTime < pointerTimeout;
+    if (fromTouch !== true && (fromTouch === false || !recentTouch)) {
+      rememberPointer("mouse");
+    }
+  }, { capture: true, passive: true });
+}
+
 function isTouchClick(event) {
-  return event.pointerType === "touch" ||
-    (!event.pointerType && event.sourceCapabilities?.firesTouchEvents === true);
+  if (event.pointerType) return event.pointerType === "touch";
+  if (event.sourceCapabilities?.firesTouchEvents === true) return true;
+  if (event.detail === 0) return false; // Keyboard activation.
+  if (performance.now() - lastPointerTime < pointerTimeout) return lastPointerType === "touch";
+  if (event.sourceCapabilities?.firesTouchEvents === false) return false;
+  return primaryTouchInput.matches || (navigator.maxTouchPoints > 0 && noHoverInput.matches);
 }
 
 function toggleTranslation(button, entry, event) {
@@ -239,7 +272,7 @@ document.addEventListener("click", (event) => {
   const sentenceTrigger = nearbySentenceTrigger(event);
   if (sentenceTrigger) {
     sentenceTrigger.dispatchEvent(new PointerEvent("click", {
-      pointerType: isTouchClick(event) ? "touch" : event.pointerType || ""
+      pointerType: isTouchClick(event) ? "touch" : "mouse"
     }));
     return;
   }
