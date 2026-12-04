@@ -125,6 +125,8 @@ const popupJapanese = document.querySelector("#popup-japanese");
 const translationAnnouncement = document.querySelector("#translation-announcement");
 let activeTranslation = null;
 let preferPopupAbove = false;
+let popupInput = "";
+const debugPopupPosition = new URLSearchParams(location.search).get("popupDebug") === "1";
 
 function closeTranslation() {
   if (!activeTranslation) return;
@@ -148,27 +150,40 @@ function positionTranslation() {
     return;
   }
 
+  // Anchor and fixed popup use layout-viewport coordinates. The visual viewport
+  // supplies the visible rectangle within that coordinate system during zoom.
   const margin = 8;
   const gap = preferPopupAbove ? 10 : 6;
   translationPopup.style.setProperty("--popup-width", `${Math.max(1, right - left - margin * 2)}px`);
-  translationPopup.style.maxHeight = `${Math.max(1, bottom - top - margin * 2)}px`;
 
+  // Measure at the current width with no height cap from the previous placement.
+  translationPopup.style.maxHeight = "none";
+  const naturalHeight = translationPopup.getBoundingClientRect().height;
   const below = Math.max(0, bottom - margin - anchor.bottom - gap);
   const above = Math.max(0, anchor.top - gap - top - margin);
-  const popupHeight = translationPopup.offsetHeight;
-  const placeAbove = preferPopupAbove
-    ? above >= popupHeight || (below < popupHeight && above >= below)
-    : below < popupHeight && above > below;
+  const style = getComputedStyle(translationPopup);
+  const chromeHeight = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+    parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+  const usableHeight = Math.min(naturalHeight, chromeHeight + 2 * parseFloat(style.lineHeight));
+  const placeAbove = preferPopupAbove ? above >= usableHeight : below < naturalHeight && above > below;
   const availableHeight = placeAbove ? above : below;
-  if (availableHeight > 0) {
-    translationPopup.style.maxHeight = `${availableHeight}px`;
-  }
+  const viewportHeight = Math.max(1, bottom - top - margin * 2);
+  translationPopup.style.maxHeight = `${Math.min(availableHeight || viewportHeight, viewportHeight)}px`;
 
   const { width, height } = translationPopup.getBoundingClientRect();
   const x = anchor.left + (anchor.width - width) / 2;
   const y = placeAbove ? anchor.top - gap - height : anchor.bottom + gap;
   translationPopup.style.left = `${Math.max(left + margin, Math.min(x, right - margin - width))}px`;
   translationPopup.style.top = `${Math.max(top + margin, Math.min(y, bottom - margin - height))}px`;
+
+  if (debugPopupPosition) {
+    console.info("[翻訳ポップアップ]", {
+      input: popupInput, preferPopupAbove, anchor: anchor.toJSON(),
+      viewport: { left, top, right, bottom, scale: viewport?.scale ?? 1 },
+      above, below, naturalHeight, usableHeight, height,
+      direction: placeAbove ? "above" : "below"
+    });
+  }
 }
 
 let lastPointerType = "";
@@ -216,6 +231,7 @@ function toggleTranslation(button, entry, event) {
 
   activeTranslation = button;
   preferPopupAbove = isTouchClick(event);
+  popupInput = preferPopupAbove ? "touch" : event.pointerType || (event.detail === 0 ? "keyboard" : "mouse");
   button.setAttribute("aria-expanded", "true");
   const sentence = entry.english === undefined;
   translationPopup.classList.toggle("sentence-popup", sentence);
